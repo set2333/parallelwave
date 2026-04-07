@@ -51,29 +51,30 @@ function generateShareCard(page) {
 async function shareResult(page) {
   const blob = await generateShareCard(page)
   const blobUrl = URL.createObjectURL(blob)
-  try {
-    await bridge.send('VKWebAppShowStoryBox', {
-      background_type: 'image',
-      url: blobUrl,
-      attachment: {
-        text: 'open',
-        type: 'url',
-        url: 'https://vk.com/parallelwave'
-      }
-    })
-  } catch {
+  const cleanup = () => URL.revokeObjectURL(blobUrl)
+
+  bridge.send('VKWebAppShowStoryBox', {
+    background_type: 'image',
+    url: blobUrl,
+    attachment: {
+      text: 'open',
+      type: 'url',
+      url: 'https://vk.com/parallelwave'
+    }
+  }).then(cleanup).catch(() => {
+    cleanup()
     const name = page.text.split('\n').filter(l => l.trim()).pop()
-    await bridge.send('VKWebAppShowWallPostBox', {
+    bridge.send('VKWebAppShowWallPostBox', {
       message: `Мой сигнал — ${name}\n\nНайди свой: parallelwave · Между звуком и кодом`,
       attachments: 'https://vk.com/parallelwave'
-    })
-  } finally {
-    URL.revokeObjectURL(blobUrl)
-  }
+    }).catch(() => {})
+  })
 }
 
 function ShareButton({ page }) {
   const [sharing, setSharing] = useState(false)
+  const isVK = new URLSearchParams(window.location.search).has('vk_app_id')
+  if (!isVK) return null
 
   const handleShare = useCallback(async () => {
     setSharing(true)
